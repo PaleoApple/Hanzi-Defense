@@ -64,6 +64,7 @@
   <div>⭐ Score: <b id="score">0</b></div>
   <div class="combo">🔥 Combo: <b id="combo">x1</b></div>
   <div>🎯 Pops: <b id="pops">0</b></div>
+  <div>📚 Missed: <b id="missed">0</b></div>
 </div>
 <div id="wrap">
   <canvas id="game" width="960" height="560"></canvas>
@@ -75,7 +76,8 @@
     your answer flies back up the path and pops it before it reaches you.<br><br>
     • Enemies whose translation matches what you've typed so far are <b>highlighted yellow</b>.<br>
     • Wrong full words shake your input. Leaked enemies cost a life.<br>
-    • Chain pops without leaks for combo score!</p>
+    • Chain pops without leaks for combo score!<br>
+    • 📚 Missed words come back for review — the worse your last wave, the harder they rain back.</p>
     <div class="diffbtns">
       <button data-diff="easy">🌱 Easy (characters)</button>
       <button data-diff="mixed">🌿 Mixed (chars + words)</button>
@@ -661,98 +663,346 @@ const TIER2 = DEDUPED.filter(([zh]) => [...zh].length === 2);
 // Typing one pops the enemy (with yellow highlighting too), but the red
 // miss-board still shows only the primary translation to stay clean.
 const SYNONYMS = {
-  // greetings & politeness
-  "你好": ["hi","hey"],
-  "谢谢": ["thanks","thankyou"],
-  "再见": ["bye","bye bye"],
-  "对不起": ["im sorry","my apologies"],
-  "没关系": ["no problem","no worries","its fine"],
-  // people & family
-  "朋友": ["buddy","pal","mate"],
-  "妈妈": ["mommy","mum","mother"],
-  "爸爸": ["daddy","father"],
-  "哥哥": ["big brother"],
-  "姐姐": ["big sister"],
-  "弟弟": ["little brother"],
-  "妹妹": ["little sister"],
-  "爷爷": ["grandfather","grandpa"],
-  "奶奶": ["grandmother","grandma"],
-  "宝宝": ["baby"],
-  "警察": ["cop","police officer"],
-  "同学": ["classmate"],
-  // food & drink
-  "咖啡": ["coffee"],
-  "冰淇淋": ["icecream"],
-  "饺子": ["dumplings"],
-  "面条": ["noodle"],
-  // places & transport
-  "大学": ["college"],
-  "出租车": ["cab"],
-  "地铁": ["metro"],
-  "飞机": ["airplane"],
-  "自行车": ["bike"],
-  "餐厅": ["restaurant"],
-  "厕所": ["bathroom","washroom","restroom"],
-  "超市": ["grocery store","grocery"],
-  // time
-  "晚上": ["evening","tonight"],
-  "早晨": ["morning"],
-  "春节": ["chinese new year","lunar new year"],
-  "周末": ["weekend"],
-  // feelings & adjectives
-  "漂亮": ["nice","cute","gorgeous"],
-  "美丽": ["beautiful"],
-  "开心": ["glad"],
-  "难过": ["sad"],
-  "生气": ["angry","mad"],
-  "累": ["tired"],
-  "便宜": ["cheap"],
-  "贵": ["expensive"],
-  // verbs & actions
-  "学习": ["study","learn"],
-  "起床": ["wake up","get up"],
-  "洗澡": ["shower","bath","take a shower"],
-  "跑步": ["run","running"],
-  "游泳": ["swim","swimming"],
-  "唱歌": ["sing","singing"],
-  "跳舞": ["dance","dancing"],
-  "画画": ["draw","drawing"],
-  "打电话": ["call","phone"],
-  "知道": ["know"],
-  "喜欢": ["like"],
-  "帮助": ["help"],
-  "比赛": ["match","competition"],
-  "付款": ["pay"],
-  // objects & tech
-  "电视": ["tv"],
-  "电影": ["film","movie"],
-  "手机": ["cellphone","mobile"],
-  "电话": ["phone"],
-  "衣服": ["clothing"],
-  "礼物": ["present"],
-  "照片": ["picture","photo"],
-  "手表": ["watch"],
-  "语言": ["language"],
-  "中文": ["chinese","mandarin"],
-  "英文": ["english"],
-  "号码": ["number"],
-  // adverbs & connectors
-  "非常": ["very","really"],
-  "全部": ["all"],
-  "所以": ["so"],
-  "还有": ["also"],
-  // misc
-  "足球": ["football"],
-  "乒乓球": ["ping pong"],
-  "颜色": ["colour"],
-  "美国": ["usa","u.s.","united states"],
-  "太阳": ["sun"],
-  "月亮": ["moon"],
-  "地球": ["earth"],
-  "星星": ["star"],
-  "能": ["can","be able to"],
-  "说": ["speak","say","talk"],
-  "走": ["walk","go"],
+  "人": ["individual", "someone", "somebody", "mortal", "soul"], // person
+  "我": ["maine"], // me
+  "山": ["peak", "mont"], // mountain
+  "地": ["world", "globe", "ground"], // earth
+  "云": ["overcast", "obscure", "befog", "becloud", "obnubilate", "fog", "mist"], // cloud
+  "星": ["leading", "prima", "starring", "stellar"], // star
+  "电": ["electrical", "galvanic", "galvanizing", "galvanising"], // electric
+  "气": ["aerate", "send", "broadcast", "beam", "transmit", "publicize", "publicise", "bare"], // air
+  "龙": ["firedrake", "tartar", "draco"], // dragon
+  "森": ["forest", "wood"], // woods
+  "马": ["mare", "stallion"], // horse
+  "牛": ["overawe"], // cow
+  "兔": ["coney", "cony", "lapin", "hare"], // rabbit
+  "蛇": ["serpent", "ophidian"], // snake
+  "熊": ["deliver", "birth", "have", "digest", "endure", "stomach", "stand", "tolerate"], // bear
+  "血": ["rake", "rakehell", "profligate", "rip", "roue"], // blood
+  "骨": ["cram", "drum", "swot", "debone"], // bone
+  "皮": ["clamber", "scramble", "shin", "shinny", "struggle", "sputter", "scrape", "bark"], // skin
+  "一": ["ane", "unitary"], // one
+  "二": ["ii", "deuce"], // two
+  "三": ["iii", "trio", "threesome", "tierce", "leash", "troika", "triad", "trine"], // three
+  "四": ["iv", "tetrad", "quatern", "quaternion", "quaternary", "quaternity", "quartet", "quadruplet"], // four
+  "五": ["cinque", "quint", "quintet", "fivesome", "quintuplet", "pentad", "fin", "phoebe"], // five
+  "六": ["vi", "sixer", "sise", "sextet", "sestet", "sextuplet", "hexad"], // six
+  "七": ["vii", "sevener", "heptad", "septet", "septenary"], // seven
+  "八": ["viii", "eighter", "octad", "ogdoad", "octonary", "octet"], // eight
+  "九": ["ix", "niner", "ennead", "club"], // nine
+  "十": ["tenner", "decade"], // ten
+  "百": ["century"], // hundred
+  "千": ["chiliad", "grand", "thou", "yard"], // thousand
+  "万": ["myriad"], // ten thousand
+  "上": ["astir", "improving", "upward"], // up
+  "下": ["downward"], // down
+  "中": ["mediate", "center", "halfway", "midway"], // middle
+  "左": ["leftover", "odd", "remaining", "unexpended"], // left
+  "右": ["correct"], // right
+  "前": ["look", "breast", "forepart"], // front
+  "后": ["hind", "hinder"], // back
+  "里": ["inner", "privileged"], // inside
+  "外": ["external", "extraneous", "outdoor"], // outside
+  "间": ["betwixt"], // between
+  "东": ["eastward", "orient"], // east
+  "西": ["occident", "westward"], // west
+  "南": ["confederacy", "dixie", "dixieland", "southward"], // south
+  "北": ["union", "northward"], // north
+  "内": ["interior", "internal", "intimate", "inside", "privileged"], // inner
+  "大": ["large", "huge"], // big
+  "小": ["little", "tiny"], // small
+  "高": ["taller"], // tall
+  "近": ["close", "nigh", "cheeseparing", "skinny"], // near
+  "快": ["quick", "speedy"], // fast
+  "慢": ["sluggish"], // slow
+  "老": ["experient", "experience", "see", "know", "live", "receive", "have", "get"], // experienced
+  "冷": ["chilly"], // cold
+  "热": ["warm"], // hot
+  "易": ["simple"], // easy
+  "难": ["difficult", "tough"], // hard
+  "吃": ["have", "grab a bite"], // eat
+  "看": ["watch", "see"], // look
+  "去": ["travel", "move", "locomote", "proceed", "depart"], // go
+  "来": ["arrive", "get"], // come
+  "行": ["stroll"], // walk
+  "说": ["say", "talk"], // speak
+  "笑": ["laughter", "joke", "gag", "jest", "jape"], // laugh
+  "哭": ["shout", "call", "yell", "scream", "holler", "hollo", "squall", "weep"], // cry
+  "喝": ["have a drink"], // drink
+  "穿": ["bear"], // wear
+  "用": ["utilize", "utilise", "apply", "employ", "habituate", "expend"], // use
+  "有": ["hold", "feature", "experience", "receive", "get", "own", "possess"], // have
+  "是": ["be", "exist"], // is
+  "跑": ["jog", "jogging", "sprint"], // run
+  "走": ["walk", "go"], // walk on
+  "见": ["watch", "look"], // see
+  "问": ["inquire", "enquire", "require", "expect"], // ask
+  "能": ["can", "be able to"], // able to
+  "很": ["really", "quite", "identical", "selfsame"], // very
+  "也": ["too", "as well", "besides", "likewise"], // also
+  "都": ["everything", "whole", "wholly", "entirely", "completely", "totally", "altogether"], // all
+  "不": ["non"], // not
+  "太": ["excessively", "overly", "besides", "also", "likewise"], // too
+  "在": ["astatine"], // at
+  "就": ["equitable", "fair", "good", "upright"], // just
+  "还": ["inactive", "motionless", "static", "silent", "soundless", "placid", "quiet", "tranquil"], // still
+  "将": ["bequeath", "leave", "volition"], // will
+  "只": ["lone", "lonesome", "sole", "solitary", "alone"], // only
+  "共": ["entire", "full"], // total
+  "同": ["like"], // same
+  "家": ["house"], // home
+  "书": ["books"], // book
+  "钱": ["cash", "bucks"], // money
+  "车": ["fomite"], // vehicle
+  "茶": ["teatime"], // tea
+  "米": ["steamed rice"], // rice
+  "酒": ["vino"], // wine
+  "衣": ["dress", "clothe", "enclothe", "garb", "raiment", "tog", "garment", "habilitate"], // clothing
+  "食": ["nutrient"], // food
+  "药": ["medicate", "medication", "medicament"], // medicine
+  "王": ["rex", "queen", "baron", "magnate", "mogul", "power", "tycoon"], // king
+  "刀": ["stab", "tongue"], // knife
+  "弓": ["submit", "defer", "accede", "crouch", "stoop", "bend"], // bow
+  "桥": ["overpass"], // bridge
+  "路": ["street"], // road
+  "街": ["road", "avenue"], // street
+  "房": ["home", "residence"], // house
+  "店": ["patronize", "patronise", "frequent", "sponsor", "browse", "denounce", "betray", "rat"], // shop
+  "城": ["town", "metropolis"], // city
+  "国": ["nation"], // country
+  "世": ["coevals", "contemporaries"], // generation
+  "年": ["yr"], // year
+  "时": ["hr"], // hour
+  "分": ["min"], // minute
+  "早": ["former", "other"], // early
+  "晚": ["belated", "tardy", "recent"], // late
+  "春": ["jump", "leap", "bound", "form", "bounce", "resile", "rebound", "recoil"], // spring
+  "夏": ["summertime"], // summer
+  "秋": ["fall"], // autumn
+  "冬": ["overwinter", "wintertime"], // winter
+  "色": ["colour"], // color
+  "声": ["healthy", "intelligent", "levelheaded", "good"], // sound
+  "力": ["powerfulness", "ability"], // power
+  "字": ["quality", "lineament", "fiber", "fibre"], // character
+  "词": ["formulate", "phrase", "articulate", "news", "intelligence", "tidings"], // word
+  "文": ["write", "compose", "pen", "indite", "publish"], // writing
+  "男": ["manful", "manlike", "manly", "virile"], // male
+  "女": ["distaff"], // female
+  "儿": ["boy", "word", "logos"], // son
+  "子": ["kid", "youngster", "minor", "shaver", "nipper", "tiddler", "tike", "tyke"], // child
+  "母": ["mom", "mum", "mommy", "fuss", "overprotect", "beget", "get", "engender", "father", "sire"], // mother
+  "父": ["dad", "pop", "beget", "get", "engender", "mother", "sire", "generate", "begetter", "forefather"], // father
+  "爸": ["dada", "daddy", "pa", "papa", "pappa", "pop"], // dad
+  "妈": ["ma", "mama", "mamma", "momma", "mommy", "mammy", "mum", "mummy"], // mom
+  "友": ["buddy", "pal", "mate"], // friend
+  "客": ["invitee", "node", "client"], // guest
+  "主": ["horde", "legion"], // host
+  "民": ["citizenry"], // people
+  "族": ["rush", "hotfoot", "hasten", "hie", "speed", "run"], // race
+  "病": ["ill", "nauseated", "nauseous", "queasy", "sickish", "brainsick", "crazy", "demented"], // sick
+  "梦": ["daydream", "woolgather", "stargaze", "dreaming"], // dream
+  "歌": ["tune", "vocal", "strain", "birdcall", "call", "birdsong"], // song
+  "画": ["photo", "photograph", "pic"], // picture
+  "舞": ["dancing"], // dance
+  "表": ["wristwatch", "timepiece"], // watch
+  "钟": ["time"], // clock
+  "伞": ["brolly"], // umbrella
+  "杯": ["transfuse"], // cup
+  "盘": ["home"], // plate
+  "票": ["fine", "tag"], // ticket
+  "话": ["address", "language"], // speech
+  "报": ["paper", "newsprint"], // newspaper
+  "影": ["shade", "overshadow", "dwarf"], // shadow
+  "你好": ["hi", "hey"], // hello
+  "谢谢": ["thanks", "thankyou", "ty"], // thank you
+  "再见": ["bye", "bye bye", "see ya"], // goodbye
+  "对不起": ["im sorry", "my apologies", "i'm sorry", "my bad"], // sorry
+  "没关系": ["no problem", "no worries", "its fine"], // its ok
+  "早上好": ["morning"], // good morning
+  "欢迎": ["receive"], // welcome
+  "为什么": ["wherefore"], // why
+  "朋友": ["buddy", "pal", "mate"], // friend
+  "学生": ["pupil"], // student
+  "同学": ["schoolmate", "schoolfellow"], // classmate
+  "医生": ["physician", "md", "sophisticate", "repair", "mend", "fix", "bushel", "restore", "doc"], // doctor
+  "警察": ["cop", "police officer", "cops", "patrol", "constabulary", "law"], // police
+  "妈妈": ["mommy", "mum", "mother", "ma", "mama", "mamma", "momma", "mammy", "mummy"], // mom
+  "爸爸": ["daddy", "father", "dada", "pa", "papa", "pappa", "pop"], // dad
+  "哥哥": ["big brother"], // older brother
+  "姐姐": ["big sister"], // older sister
+  "弟弟": ["little brother"], // younger brother
+  "妹妹": ["little sister"], // younger sister
+  "爷爷": ["grandfather", "gramps", "granddad", "grandad", "granddaddy"], // grandpa
+  "奶奶": ["grandmother", "granny", "grannie", "gran", "nan", "nanna"], // grandma
+  "儿子": ["boy", "word", "logos"], // son
+  "女儿": ["girl"], // daughter
+  "男孩": ["son"], // boy
+  "女孩": ["miss", "missy", "fille", "daughter", "girlfriend"], // girl
+  "男人": ["serviceman"], // man
+  "女人": ["charwoman", "char", "womanhood"], // woman
+  "孩子": ["kid", "youngster", "minor", "shaver", "nipper", "tiddler", "tike", "tyke"], // child
+  "宝宝": ["infant", "newborn", "pamper", "featherbed", "cosset", "cocker", "coddle", "mollycoddle", "spoil", "indulge"], // baby
+  "家庭": ["fam", "household", "house", "home", "menage", "class", "category", "folk", "kinfolk"], // family
+  "父母": ["mom and dad", "rear", "raise", "nurture", "parent"], // parents
+  "工作": ["job", "labor", "act", "function", "operate", "go", "run"], // work
+  "会议": ["conference", "meet", "encounter", "see", "converge", "satisfy", "fill", "fulfill", "fulfil"], // meeting
+  "公司": ["business", "firm", "companion", "accompany", "companionship", "fellowship", "society"], // company
+  "办公室": ["workplace", "workspace", "agency", "bureau", "authority", "function", "part", "role", "power"], // office
+  "工厂": ["mill", "manufactory"], // factory
+  "开心": ["glad"], // happy
+  "高兴": ["happy", "pleased", "beaming"], // glad
+  "难过": ["unhappy", "down"], // sad
+  "生气": ["mad", "pissed"], // angry
+  "紧张": ["anxious", "queasy", "uneasy", "unquiet", "neural", "aflutter"], // nervous
+  "担心": ["care", "vex", "concern", "interest", "occupy"], // worry
+  "累": ["exhausted", "sleepy"], // tired
+  "饿": ["starving"], // hungry
+  "渴": ["parched"], // thirsty
+  "漂亮": ["nice", "cute", "gorgeous", "beautiful"], // pretty
+  "美丽": ["pretty", "gorgeous"], // beautiful
+  "聪明": ["smart", "intelligent"], // clever
+  "忙": ["occupied"], // busy
+  "便宜": ["inexpensive"], // cheap
+  "贵": ["pricey"], // expensive
+  "干净": ["tidy"], // clean
+  "脏": ["filthy", "messy"], // dirty
+  "对": ["right"], // correct
+  "错": ["incorrect", "improper", "amiss", "awry", "haywire"], // wrong
+  "面包": ["loaf"], // bread
+  "面条": ["noodle", "attic", "bean", "bonce", "noggin", "dome"], // noodles
+  "饺子": ["dumplings"], // dumpling
+  "鸡蛋": ["eggs"], // egg
+  "苹果": ["apples"], // apple
+  "香蕉": ["bananas"], // banana
+  "西瓜": ["melon"], // watermelon
+  "牛奶": ["dairy"], // milk
+  "咖啡": ["cup of coffee", "cuppa"], // coffee
+  "啤酒": ["brew"], // beer
+  "冰淇淋": ["icecream"], // ice cream
+  "学校": ["academy"], // school
+  "大学": ["college", "uni"], // university
+  "医院": ["clinic"], // hospital
+  "银行": ["financial"], // bank
+  "商店": ["shop"], // store
+  "超市": ["grocery store", "grocery"], // supermarket
+  "餐厅": ["diner", "cafe", "eatery"], // restaurant
+  "旅馆": ["motel", "inn"], // hotel
+  "图书馆": ["lib"], // library
+  "公园": ["green"], // park
+  "机场": ["airfield"], // airport
+  "地铁": ["metro", "tube", "underground"], // subway
+  "火车": ["rail"], // train
+  "飞机": ["airplane"], // plane
+  "公共汽车": ["autobus"], // bus
+  "自行车": ["bike"], // bicycle
+  "出租车": ["cab"], // taxi
+  "世界": ["earth", "globe"], // world
+  "森林": ["wood", "woods", "woodland"], // forest
+  "厕所": ["bathroom", "washroom", "restroom", "lavatory"], // toilet
+  "早上": ["am"], // morning
+  "早晨": ["morning"], // early morning
+  "上午": ["morning", "morn"], // forenoon
+  "晚上": ["evening", "tonight"], // night
+  "现在": ["right now", "currently", "nowadays", "today"], // now
+  "以前": ["earlier", "ahead"], // before
+  "以后": ["subsequently", "later", "afterwards", "afterward"], // after
+  "星期": ["wk"], // week
+  "周末": ["week end"], // weekend
+  "月份": ["mo"], // month
+  "生日": ["bday"], // birthday
+  "节日": ["holiday", "fete"], // festival
+  "春节": ["chinese new year", "lunar new year"], // spring festival
+  "新年": ["new years"], // new year
+  "假日": ["vacation", "break"], // holiday
+  "学习": ["study", "learn"], // study hard
+  "起床": ["wake up", "arise", "rise", "uprise", "raise", "lift", "elevate"], // get up
+  "洗澡": ["shower", "bath", "take a shower"], // take a bath
+  "运动": ["exert", "practice", "practise", "do", "work"], // exercise
+  "跑步": ["run"], // running
+  "游泳": ["swimming"], // swim
+  "唱歌": ["singing"], // sing
+  "跳舞": ["dancing"], // dance
+  "画画": ["drawing"], // draw
+  "开车": ["motor", "force", "ram"], // drive
+  "骑": ["sit"], // ride
+  "旅游": ["touristry"], // tourism
+  "购物": ["shop", "patronize", "patronise", "frequent", "sponsor", "browse", "denounce", "betray"], // shopping
+  "付款": ["pay"], // pay money
+  "打电话": ["call", "phone"], // make a call
+  "开始": ["begin", "get", "commence", "depart", "part"], // start
+  "结束": ["stop", "finish", "terminate", "cease"], // end
+  "休息": ["breathe", "lie"], // rest
+  "帮助": ["help"], // help verb
+  "知道": ["know"], // know verb
+  "明白": ["realize", "realise", "see", "read", "interpret", "translate", "infer"], // understand
+  "喜欢": ["like"], // like verb
+  "希望": ["trust", "desire"], // hope
+  "比赛": ["match", "competition"], // match game
+  "电脑": ["pc", "laptop"], // computer
+  "手机": ["cellphone", "mobile", "phone"], // cell phone
+  "电话": ["phone"], // telephone
+  "电视": ["tv", "telecasting", "video", "telly"], // television
+  "电影": ["film", "picture show"], // movie
+  "音乐": ["tunes", "melody"], // music
+  "照片": ["picture", "photograph", "pic"], // photo
+  "钥匙": ["keys"], // key
+  "衣服": ["clothing"], // clothes word
+  "鞋子": ["sneakers"], // shoes
+  "帽子": ["cap"], // hat
+  "桌子": ["desk"], // table
+  "床": ["bunk"], // bed
+  "礼物": ["present"], // gift
+  "号码": ["number"], // number seq
+  "语言": ["language"], // language word
+  "中文": ["chinese", "mandarin"], // Chinese language
+  "英文": ["english"], // English language
+  "历史": ["past"], // history
+  "故事": ["tale"], // story
+  "颜色": ["colour"], // color word
+  "眼镜": ["specs", "spectacles"], // glasses
+  "手表": ["watch"], // wristwatch
+  "非常": ["very", "really", "lots", "much"], // very much
+  "特别": ["particularly", "peculiarly", "specially"], // especially
+  "全部": ["all"], // all of
+  "一定": ["surely", "sure"], // certainly
+  "因为": ["since"], // because
+  "所以": ["so"], // so therefore
+  "但是": ["however", "though", "merely", "simply", "just", "only"], // but
+  "如果": ["whether"], // if
+  "还有": ["also"], // also have
+  "然后": ["next", "so"], // then
+  "中国": ["china", "prc", "cathay", "taiwan", "chinaware"], // China
+  "美国": ["usa", "u.s.", "united states", "america", "us"], // America
+  "日本": ["japan", "nippon", "nihon"], // Japan
+  "韩国": ["korea"], // Korea
+  "北京": ["beijing", "peking", "peiping"], // Beijing
+  "太阳": ["sun"], // sun star
+  "月亮": ["moon"], // moon star
+  "地球": ["earth"], // earth planet
+  "星星": ["star", "asterisk"], // stars
+  "宇宙": ["existence", "creation", "world", "cosmos", "macrocosm", "population"], // universe
+  "篮球": ["hoops"], // basketball
+  "足球": ["football"], // soccer
+  "乒乓球": ["ping pong"], // table tennis
+  "游戏": ["match", "contest"], // game
+  "德国": ["deutschland", "frg"], // germany
+  "俄罗斯": ["ussr"], // russia
+  "daddy": ["beget", "get", "engender", "mother", "sire", "generate", "begetter", "forefather"], // father
+  "grandfather": ["grandfather", "gramps", "granddad", "grandad", "granddaddy"], // grandpa
+  "grandmother": ["grandmother", "granny", "grannie", "gran", "nan", "nanna"], // grandma
+  "cop": ["policeman", "officer"], // police officer
+  "grocery store": ["market", "foodstuff"], // grocery
+  "angry": ["huffy", "sore", "brainsick", "crazy", "demented", "disturbed", "sick", "unbalanced"], // mad
+  "wake up": ["arise", "rise", "uprise", "raise", "lift", "elevate"], // get up
+  "swim": ["liquid", "naiant"], // swimming
+  "sing": ["cantabile", "sing"], // singing
+  "dance": ["dance", "terpsichore", "saltation"], // dancing
+  "draw": ["pull", "draw", "force", "reap", "trace", "line", "describe", "delineate"], // drawing
+  "call": ["cell", "cellphone", "mobile"], // phone
+  "match": ["contest", "contention", "rivalry", "rival", "challenger", "competitor", "contender"], // competition
+  "cellphone": ["nomadic", "peregrine", "roving", "wandering"], // mobile
+  "very": ["very", "actually", "truly", "genuinely", "real", "rattling"], // really
+  "walk": ["travel", "move", "locomote", "proceed", "depart"], // go
 };
 
 // ---------------- Canvas / path ----------------
@@ -763,8 +1013,8 @@ const W = cvs.width, H = cvs.height;
 // Winding path (bloons style)
 const PATH_PTS = [
   {x:-40,y:120},{x:200,y:120},{x:260,y:120},{x:320,y:180},{x:320,y:340},
-  {x:320,y:420},{x:380,y:470},{x:560,y:470},{x:640,y:470},{x:700,y:410},
-  {x:700,y:240},{x:700,y:170},{x:760,y:120},{x:860,y:120},{x:900,y:160},{x:900,y:300}
+  {x:320,y:420},{x:380,y:470},{x:480,y:470},{x:560,y:470},{x:600,y:410},
+  {x:600,y:240},{x:600,y:170},{x:660,y:120},{x:860,y:120},{x:900,y:160},{x:900,y:300}
 ];
 const BASE = PATH_PTS[PATH_PTS.length-1];
 // precompute segment lengths
@@ -792,34 +1042,65 @@ let enemies = [], shots = [], particles = [], floaters = [], missBoard = [];
 const MISS_LIFE = 6; // seconds a missed word stays visible
 let lives, score, combo, pops, wave, waveState, spawnQueue, spawnTimer, running=false, diff="mixed";
 let lastTime = 0;
+// spaced repetition: missed items (character or word, per difficulty) come back
+// more often when the previous wave's accuracy was low
+let missedPool = [];                       // [{zh,en}, ...] most-recent-first
+const MISS_POOL_CAP = 30;                  // keep the pool from growing unbounded
+const N_TOTAL = DEDUPED.length;            // 1/N baseline: a missed word's natural random chance
+let lastWaveTotal = 0, lastWavePopped = 0; // spawned / popped, for accuracy of the finished wave
 
 function reset(d){
   diff = d;
   enemies=[]; shots=[]; particles=[]; floaters=[]; missBoard=[];
   lives=10; score=0; combo=1; pops=0; wave=0;
   waveState="break"; spawnTimer=1.5; spawnQueue=[];
+  missedPool=[]; lastWaveTotal=0; lastWavePopped=0;
   running=true;
   document.getElementById("answer").disabled=false;
   document.getElementById("overlay").style.display="none";
   clearInput();
   updateHUD();
 }
+function poolFor(difficulty){
+  if(difficulty==="easy") return TIER1;
+  if(difficulty==="hard") return TIER2;
+  return (wave>=3 && Math.random()<0.5) ? TIER2 : TIER1;
+}
+// chance a given spawn is pulled from the missed-word pool
+function comebackShare(){
+  if(!missedPool.length) return 0;
+  if(lastWaveTotal===0) return 0;          // no data yet (first wave)
+  const accuracy = lastWavePopped / lastWaveTotal;
+  const raw = 1 - accuracy;                // missed more -> bigger share
+  const baseline = 1 / N_TOTAL;            // natural chance of any single word appearing
+  return Math.max(baseline, raw);
+}
 function startWave(){
   wave++;
   const n = 5 + wave*2;
+  const share = comebackShare();
   spawnQueue = [];
+  lastWaveTotal = 0; lastWavePopped = 0;
   for(let i=0;i<n;i++){
-    let pool;
-    if(diff==="easy") pool=TIER1;
-    else if(diff==="hard") pool=TIER2;
-    else pool = (wave>=3 && Math.random()<0.5) ? TIER2 : TIER1;
-    const [zh,en] = pool[Math.floor(Math.random()*pool.length)];
-    spawnQueue.push({zh,en});
+    let spec;
+    if(missedPool.length && Math.random() < share){
+      // pull a random missed item (character or word, however it was missed).
+      // It stays in the pool until popped again — review is review, tier aside.
+      spec = missedPool[Math.floor(Math.random()*missedPool.length)];
+    } else {
+      const pool = poolFor(diff);
+      const [zh,en] = pool[Math.floor(Math.random()*pool.length)];
+      spec = {zh,en};
+    }
+    spawnQueue.push(spec);
   }
   waveState="spawning";
   spawnTimer=0;
   updateHUD();
-  floater(BASE.x, 60, "Wave "+wave+"!", "#ffb703", 28, 1.6);
+  floater(W/2, 60, "Wave "+wave+"!", "#ffb703", 28, 1.6);
+  if(share>0 && missedPool.length){
+    floater(W/2, 88, Math.round(share*100)+"% review spawn rate", "#c77dff", 15, 2.0);
+  }
 }
 function enemySpeed(){
   return 22 + wave*3.2 + (diff==="hard"?8:0);
@@ -904,6 +1185,13 @@ function fireShot(target){
 function popEnemy(e){
   e.dead=true;
   pops++;
+  lastWaveTotal++;   // every spawn counts toward this wave's denominator
+  lastWavePopped++;
+  // forgiven: popped again after being missed, so it leaves the review pool
+  if(missedPool.some(m=>m.zh===e.zh)){
+    missedPool = missedPool.filter(m=>m.zh!==e.zh);
+    floater(W/2, 108, "📚 forgiven!", "#c77dff", 14, 1.2);
+  }
   const pts = 10*combo + (e.maxhp>1?5:0);
   score += pts;
   combo++;
@@ -926,6 +1214,12 @@ function leakEnemy(e){
   // show the correct translation in red below the end of the path
   missBoard.unshift({zh:e.zh, en:e.en, life:MISS_LIFE});
   if(missBoard.length>5) missBoard.length=5;
+  // queue for spaced repetition: dedupe, most-recent-first, capped pool
+  lastWaveTotal++;
+  if(!missedPool.some(m=>m.zh===e.zh)){
+    missedPool.unshift({zh:e.zh, en:e.en});
+    if(missedPool.length > MISS_POOL_CAP) missedPool.length = MISS_POOL_CAP;
+  }
   updateHUD();
   if(lives<=0) gameOver();
 }
@@ -1108,25 +1402,25 @@ function draw(){
   // missed words: correct answer in red below the end of the path (the base)
   {
     ctx.textAlign="right"; ctx.textBaseline="middle";
-    let my = BASE.y + 46;
+    let my = BASE.y + 52;
     for(const m of missBoard){
       const alpha=Math.min(1, m.life/1.5); // fade out over last 1.5s
       ctx.globalAlpha=alpha;
-      ctx.font='bold 15px "Microsoft YaHei","PingFang SC",sans-serif';
+      ctx.font='bold 22px "Microsoft YaHei","PingFang SC",sans-serif';
       const zh = m.zh + " = ";
       const en = m.en;
       const zw=ctx.measureText(zh).width, ew=ctx.measureText(en).width;
       const x = W-14;
       ctx.fillStyle="rgba(27,38,59,.75)";
       ctx.beginPath();
-      ctx.roundRect(x-zw-ew-14, my-12, zw+ew+14, 24, 6);
+      ctx.roundRect(x-zw-ew-16, my-18, zw+ew+16, 36, 8);
       ctx.fill();
-      ctx.strokeStyle="#ef476f"; ctx.lineWidth=1; ctx.stroke();
+      ctx.strokeStyle="#ef476f"; ctx.lineWidth=1.5; ctx.stroke();
       ctx.fillStyle="#ffb3c1";
-      ctx.fillText(zh, x-ew-4, my);
+      ctx.fillText(zh, x-ew-5, my);
       ctx.fillStyle="#ef476f";
-      ctx.fillText(en, x-4, my);
-      my += 28;
+      ctx.fillText(en, x-5, my);
+      my += 42;
     }
     ctx.globalAlpha=1;
   }
@@ -1172,6 +1466,7 @@ function updateHUD(){
   document.getElementById("score").textContent=score;
   document.getElementById("combo").textContent="x"+combo;
   document.getElementById("pops").textContent=pops;
+  document.getElementById("missed").textContent=missedPool.length;
 }
 document.querySelectorAll("[data-diff]").forEach(b=>{
   b.onclick=()=>{ reset(b.dataset.diff); input.focus(); };
