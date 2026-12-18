@@ -656,6 +656,105 @@ const DEDUPED = [];
 const TIER1 = DEDUPED.filter(([zh]) => [...zh].length === 1);
 const TIER2 = DEDUPED.filter(([zh]) => [...zh].length === 2);
 
+// Common synonyms that a native speaker would also accept.
+// Keyed by the Chinese word; values are lowercase alternatives.
+// Typing one pops the enemy (with yellow highlighting too), but the red
+// miss-board still shows only the primary translation to stay clean.
+const SYNONYMS = {
+  // greetings & politeness
+  "你好": ["hi","hey"],
+  "谢谢": ["thanks","thankyou"],
+  "再见": ["bye","bye bye"],
+  "对不起": ["im sorry","my apologies"],
+  "没关系": ["no problem","no worries","its fine"],
+  // people & family
+  "朋友": ["buddy","pal","mate"],
+  "妈妈": ["mommy","mum","mother"],
+  "爸爸": ["daddy","father"],
+  "哥哥": ["big brother"],
+  "姐姐": ["big sister"],
+  "弟弟": ["little brother"],
+  "妹妹": ["little sister"],
+  "爷爷": ["grandfather","grandpa"],
+  "奶奶": ["grandmother","grandma"],
+  "宝宝": ["baby"],
+  "警察": ["cop","police officer"],
+  "同学": ["classmate"],
+  // food & drink
+  "咖啡": ["coffee"],
+  "冰淇淋": ["icecream"],
+  "饺子": ["dumplings"],
+  "面条": ["noodle"],
+  // places & transport
+  "大学": ["college"],
+  "出租车": ["cab"],
+  "地铁": ["metro"],
+  "飞机": ["airplane"],
+  "自行车": ["bike"],
+  "餐厅": ["restaurant"],
+  "厕所": ["bathroom","washroom","restroom"],
+  "超市": ["grocery store","grocery"],
+  // time
+  "晚上": ["evening","tonight"],
+  "早晨": ["morning"],
+  "春节": ["chinese new year","lunar new year"],
+  "周末": ["weekend"],
+  // feelings & adjectives
+  "漂亮": ["nice","cute","gorgeous"],
+  "美丽": ["beautiful"],
+  "开心": ["glad"],
+  "难过": ["sad"],
+  "生气": ["angry","mad"],
+  "累": ["tired"],
+  "便宜": ["cheap"],
+  "贵": ["expensive"],
+  // verbs & actions
+  "学习": ["study","learn"],
+  "起床": ["wake up","get up"],
+  "洗澡": ["shower","bath","take a shower"],
+  "跑步": ["run","running"],
+  "游泳": ["swim","swimming"],
+  "唱歌": ["sing","singing"],
+  "跳舞": ["dance","dancing"],
+  "画画": ["draw","drawing"],
+  "打电话": ["call","phone"],
+  "知道": ["know"],
+  "喜欢": ["like"],
+  "帮助": ["help"],
+  "比赛": ["match","competition"],
+  "付款": ["pay"],
+  // objects & tech
+  "电视": ["tv"],
+  "电影": ["film","movie"],
+  "手机": ["cellphone","mobile"],
+  "电话": ["phone"],
+  "衣服": ["clothing"],
+  "礼物": ["present"],
+  "照片": ["picture","photo"],
+  "手表": ["watch"],
+  "语言": ["language"],
+  "中文": ["chinese","mandarin"],
+  "英文": ["english"],
+  "号码": ["number"],
+  // adverbs & connectors
+  "非常": ["very","really"],
+  "全部": ["all"],
+  "所以": ["so"],
+  "还有": ["also"],
+  // misc
+  "足球": ["football"],
+  "乒乓球": ["ping pong"],
+  "颜色": ["colour"],
+  "美国": ["usa","u.s.","united states"],
+  "太阳": ["sun"],
+  "月亮": ["moon"],
+  "地球": ["earth"],
+  "星星": ["star"],
+  "能": ["can","be able to"],
+  "说": ["speak","say","talk"],
+  "走": ["walk","go"],
+};
+
 // ---------------- Canvas / path ----------------
 const cvs = document.getElementById("game");
 const ctx = cvs.getContext("2d");
@@ -689,13 +788,14 @@ function posAt(d){
 
 // ---------------- State ----------------
 const COLORS = ["#ef476f","#ffd166","#06d6a0","#118ab2","#f78c6b","#c77dff","#e0aaff","#ff9f1c"];
-let enemies = [], shots = [], particles = [], floaters = [];
+let enemies = [], shots = [], particles = [], floaters = [], missBoard = [];
+const MISS_LIFE = 6; // seconds a missed word stays visible
 let lives, score, combo, pops, wave, waveState, spawnQueue, spawnTimer, running=false, diff="mixed";
 let lastTime = 0;
 
 function reset(d){
   diff = d;
-  enemies=[]; shots=[]; particles=[]; floaters=[];
+  enemies=[]; shots=[]; particles=[]; floaters=[]; missBoard=[];
   lives=10; score=0; combo=1; pops=0; wave=0;
   waveState="break"; spawnTimer=1.5; spawnQueue=[];
   running=true;
@@ -746,12 +846,8 @@ const input = document.getElementById("answer");
 input.addEventListener("input", ()=>{
   const v = input.value.trim().toLowerCase();
   if(v==="") return;
-  // find enemy whose english translation exactly equals what was typed
-  let target=null;
-  for(const e of enemies){
-    if(e.dead) continue;
-    if(e.en===v && (!target || e.dist>target.dist)) target=e;
-  }
+  // find enemy whose english translation (or an accepted synonym) equals what was typed
+  const target = matchEnemy(v);
   if(target){
     fireShot(target);
     clearInput();
@@ -760,21 +856,39 @@ input.addEventListener("input", ()=>{
 input.addEventListener("keydown",(ev)=>{
   if(ev.key==="Enter"){
     const v=input.value.trim().toLowerCase();
-    let ok=false;
-    for(const e of enemies) if(!e.dead && e.en===v) ok=true;
+    const ok = v && matchEnemy(v);
     if(v && !ok){ input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake"); }
     clearInput();
   } else if(ev.key==="Escape"){ clearInput(); }
 });
 document.getElementById("clearBtn").onclick = clearInput;
 function clearInput(){ input.value=""; }
+// all accepted answers for an enemy: primary translation + synonyms
+function answersOf(e){
+  const syns = SYNONYMS[e.zh] || [];
+  return [e.en, ...syns];
+}
+// exact match on translation or synonym; picks the most advanced enemy
+function matchEnemy(v){
+  let target=null;
+  for(const e of enemies){
+    if(e.dead) continue;
+    if(answersOf(e).includes(v) && (!target || e.dist>target.dist)) target=e;
+  }
+  return target;
+}
 function anyPrefixMatch(v){
   if(!v) return false;
   for(const e of enemies){
     if(e.dead) continue;
-    if(e.en.startsWith(v)) return true;
+    if(answersOf(e).some(a=>a.startsWith(v))) return true;
   }
   return false;
+}
+// is this enemy currently highlighted (typed text is a prefix of any answer)?
+function enemyHighlighted(e, v){
+  if(!v) return false;
+  return answersOf(e).some(a=>a.startsWith(v));
 }
 
 // ---------------- Shooting / pops ----------------
@@ -809,6 +923,9 @@ function leakEnemy(e){
   combo=1;
   beep(110,.3,"sawtooth",.08);
   floater(BASE.x-40, BASE.y-30, "-1 ❤️", "#ef476f", 20, 1.2);
+  // show the correct translation in red below the end of the path
+  missBoard.unshift({zh:e.zh, en:e.en, life:MISS_LIFE});
+  if(missBoard.length>5) missBoard.length=5;
   updateHUD();
   if(lives<=0) gameOver();
 }
@@ -878,6 +995,8 @@ function update(dt){
   }
   shots=shots.filter(s=>!s.dead);
   // particles & floaters
+  for(const m of missBoard) m.life-=dt;
+  missBoard = missBoard.filter(m=>m.life>0);
   for(const pt of particles){ pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=200*dt; pt.life-=dt; }
   particles=particles.filter(p=>p.life>0);
   for(const f of floaters){ f.y-=22*dt; f.life-=dt; }
@@ -924,7 +1043,7 @@ function drawEnemy(e){
   const wob = Math.sin(e.wob)*3;
   const r = e.maxhp>1 ? 30 : 24;
   const v=input.value.trim().toLowerCase();
-  const hl = v && e.en.startsWith(v);
+  const hl = enemyHighlighted(e, v);
   ctx.save();
   ctx.translate(p.x, p.y+wob);
   // string
@@ -984,6 +1103,31 @@ function draw(){
     ctx.globalAlpha=Math.max(0,pt.life/0.6);
     ctx.fillStyle=pt.color;
     ctx.beginPath(); ctx.arc(pt.x,pt.y,3,0,7); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  // missed words: correct answer in red below the end of the path (the base)
+  {
+    ctx.textAlign="right"; ctx.textBaseline="middle";
+    let my = BASE.y + 46;
+    for(const m of missBoard){
+      const alpha=Math.min(1, m.life/1.5); // fade out over last 1.5s
+      ctx.globalAlpha=alpha;
+      ctx.font='bold 15px "Microsoft YaHei","PingFang SC",sans-serif';
+      const zh = m.zh + " = ";
+      const en = m.en;
+      const zw=ctx.measureText(zh).width, ew=ctx.measureText(en).width;
+      const x = W-14;
+      ctx.fillStyle="rgba(27,38,59,.75)";
+      ctx.beginPath();
+      ctx.roundRect(x-zw-ew-14, my-12, zw+ew+14, 24, 6);
+      ctx.fill();
+      ctx.strokeStyle="#ef476f"; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle="#ffb3c1";
+      ctx.fillText(zh, x-ew-4, my);
+      ctx.fillStyle="#ef476f";
+      ctx.fillText(en, x-4, my);
+      my += 28;
+    }
     ctx.globalAlpha=1;
   }
   for(const f of floaters){
